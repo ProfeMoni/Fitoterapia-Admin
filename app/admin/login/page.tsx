@@ -1,5 +1,8 @@
+import { redirect } from 'next/navigation'
 import { Leaf } from 'lucide-react'
 import LoginForm from '@/app/admin/login/login-form'
+import { getSupabaseConfig } from '@/lib/supabase/config'
+import { createClient } from '@/lib/supabase/server'
 
 type LoginPageProps = {
   searchParams: Promise<{ error?: string; message?: string }>
@@ -7,11 +10,20 @@ type LoginPageProps = {
 
 export default async function AdminLoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams
+
+  if (getSupabaseConfig()) {
+    const supabase = await createClient()
+    const { data, error } = await supabase.auth.getUser()
+    if (!error && data.user?.app_metadata?.role === 'admin') redirect('/admin')
+  }
+
   const notice = params.error === 'configuration'
     ? 'La autenticación no está configurada en este entorno. Se requieren SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY.'
     : params.error === 'forbidden'
       ? 'Esta cuenta no tiene acceso de administración.'
-      : params.message === 'signed-out'
+      : params.error === 'invitation'
+        ? 'El enlace de invitación no es válido o venció. Solicita uno nuevo.'
+        : params.message === 'signed-out'
         ? 'La sesión se cerró correctamente.'
         : null
 
