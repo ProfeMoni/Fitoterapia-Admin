@@ -6,6 +6,7 @@ import {
   ChevronDown, CircleHelp, Clock3, FileCheck2, FileText, Filter, FolderOpen,
   MoreHorizontal, Search, ShieldCheck, Sparkles, Upload, X,
 } from 'lucide-react'
+import type { FitotecaDocumentRecord } from '@/lib/fitoteca-document-types'
 import type { FitotecaDocument } from '@/lib/fitoteca-demo'
 import { demoPageText } from '@/lib/fitoteca-demo'
 
@@ -37,34 +38,42 @@ function SectionCard({ children, className = '' }: { children: React.ReactNode; 
   return <section className={`surface-card ${className}`}>{children}</section>
 }
 
-export function OverviewView({ documents, onNavigate, onSelect }: CommonProps) {
-  const loaded = documents.filter((doc) => doc.fileName).length
-  const inReview = documents.filter((doc) => doc.status === 'En revisión').length
-  const published = documents.filter((doc) => doc.status === 'Publicado').length
-  const pendingProcessing = documents.filter((doc) => doc.status === 'Pendiente' && doc.fileName).length
-  const recent = [...documents].filter((doc) => doc.fileName).reverse().slice(0, 4)
+type ReadOnlyViewProps = {
+  documents: FitotecaDocumentRecord[]
+  totalCount: number
+  loadError: boolean
+  onNavigate: (section: Section) => void
+}
+
+export function OverviewView({ documents, totalCount, loadError, onNavigate }: ReadOnlyViewProps) {
+  const totalPages = documents.reduce((total, document) => total + (document.total_paginas ?? 0), 0)
+  const numberedDocuments = documents.filter((document) => document.numero !== null)
+  const firstNumber = numberedDocuments[0]?.numero ?? null
+  const lastNumber = numberedDocuments[numberedDocuments.length - 1]?.numero ?? null
+  const recent = (numberedDocuments.length > 0 ? [...numberedDocuments].reverse() : [...documents].reverse()).slice(0, 4)
+  const formatNumber = (value: number) => new Intl.NumberFormat('es-CL').format(value)
 
   return <>
-    <PageHeading eyebrow="JUEVES, 26 DE NOVIEMBRE" title="Buenos días" description="Aquí tienes el estado de tu biblioteca documental." action={<button className="button button-primary" onClick={() => onNavigate('upload')}><Upload size={16} /> Cargar fascículo</button>} />
-    <div className="demo-banner"><span className="demo-banner-icon"><Sparkles size={16} /></span><div><strong>Estás en modo demostración</strong><span>Los cambios son temporales y no se guardan en Supabase.</span></div><button aria-label="Cerrar aviso" className="icon-button demo-close"><X size={16} /></button></div>
+    <PageHeading eyebrow="BIBLIOTECA DOCUMENTAL" title="Buenos días" description="Consulta los documentos registrados en Fitoteca China." action={<button className="button button-primary" onClick={() => onNavigate('upload')}><Upload size={16} /> Cargar fascículo</button>} />
+    <div className={`demo-banner${loadError ? ' demo-banner-error' : ''}`} role={loadError ? 'alert' : 'status'}><span className="demo-banner-icon"><FileText size={16} /></span><div><strong>{loadError ? 'No se pudo consultar Supabase' : 'Datos reales · Solo lectura'}</strong><span>{loadError ? 'No se muestran datos de demostración como reemplazo.' : 'La biblioteca se lee desde public.fitoteca_documentos. Los flujos editoriales siguen en demostración.'}</span></div></div>
     <div className="metrics-grid">
-      <Metric label="Fascículos" value="07" note="Colección completa" icon={<FolderOpen size={18} />} tone="sage" />
-      <Metric label="Documentos cargados" value={`${loaded.toString().padStart(2, '0')}/07`} note="1 fascículo por cargar" icon={<FileText size={18} />} tone="slate" />
-      <Metric label="En revisión" value={inReview.toString().padStart(2, '0')} note="Requieren atención editorial" icon={<Clock3 size={18} />} tone="amber" />
-      <Metric label="Publicados" value={published.toString().padStart(2, '0')} note="Disponibles en Fitoteca China" icon={<CheckCircle2 size={18} />} tone="green" />
+      <Metric label="Documentos registrados" value={formatNumber(totalCount)} note="Conteo exacto en Supabase" icon={<FolderOpen size={18} />} tone="sage" />
+      <Metric label="Páginas registradas" value={formatNumber(totalPages)} note="Suma de las páginas disponibles" icon={<FileText size={18} />} tone="slate" />
+      <Metric label="Primer fascículo" value={firstNumber === null ? '—' : formatNumber(firstNumber)} note="Número más bajo registrado" icon={<ArrowLeft size={18} />} tone="amber" />
+      <Metric label="Último fascículo" value={lastNumber === null ? '—' : formatNumber(lastNumber)} note="Número más alto registrado" icon={<ArrowRight size={18} />} tone="green" />
     </div>
     <div className="overview-grid">
       <SectionCard className="recent-card">
-        <div className="card-heading"><div><h2>Biblioteca documental</h2><p>Actividad reciente de tus fascículos</p></div><button className="text-link" onClick={() => onNavigate('library')}>Ver biblioteca <ArrowRight size={15} /></button></div>
-        <div className="recent-list">{recent.map((doc) => <button className="recent-row" key={doc.id} onClick={() => { onSelect(doc.id); onNavigate(doc.status === 'Pendiente' ? 'processing' : doc.status === 'En revisión' ? 'review' : 'library') }}><span className="doc-number">{String(doc.number).padStart(2, '0')}</span><span className="recent-title"><strong>{doc.title}</strong><small>{doc.author} · {doc.pages} páginas</small></span><StatusBadge status={doc.status} /><ArrowUpRight className="recent-arrow" size={15} /></button>)}</div>
+        <div className="card-heading"><div><h2>Biblioteca documental</h2><p>Ordenada por número de fascículo</p></div><button className="text-link" onClick={() => onNavigate('library')}>Ver biblioteca <ArrowRight size={15} /></button></div>
+        <div className="recent-list">{recent.map((document) => <div className="recent-row recent-row-static" key={document.id}><span className="doc-number">{document.numero === null ? '—' : String(document.numero).padStart(2, '0')}</span><span className="recent-title"><strong>{document.titulo?.trim() || 'Sin título'}</strong><small>{document.total_paginas === null ? 'Páginas sin indicar' : `${formatNumber(document.total_paginas)} páginas`}</small></span></div>)}{recent.length === 0 && <div className="empty-search">{loadError ? 'La biblioteca no está disponible.' : 'Todavía no hay documentos registrados.'}</div>}</div>
       </SectionCard>
       <SectionCard className="workflow-card">
-        <div className="card-heading"><div><h2>Flujo editorial</h2><p>Progreso de la colección</p></div><span className="workflow-count">6 de 7</span></div>
-        <div className="workflow-list"><WorkflowRow icon={<Upload size={15} />} label="Cargados" count={`${loaded} fascículos`} percentage={Math.round((loaded / 7) * 100)} tone="sage" /><WorkflowRow icon={<Sparkles size={15} />} label="Por procesar" count={`${pendingProcessing} ${pendingProcessing === 1 ? 'fascículo' : 'fascículos'}`} percentage={15} tone="amber" /><WorkflowRow icon={<FileCheck2 size={15} />} label="En revisión" count={`${inReview} fascículos`} percentage={30} tone="blue" /><WorkflowRow icon={<ShieldCheck size={15} />} label="Publicados" count={`${published} fascículos`} percentage={Math.round((published / 7) * 100)} tone="green" /></div>
-        <button className="workflow-cta" onClick={() => onNavigate(pendingProcessing ? 'processing' : 'library')}>Continuar flujo editorial <ArrowRight size={15} /></button>
+        <div className="card-heading"><div><h2>Fuente de datos</h2><p>Lectura protegida para administración</p></div><span className="workflow-count">Solo lectura</span></div>
+        <div className="summary-list"><div className="summary-row"><span>Tabla</span><strong>public.fitoteca_documentos</strong></div><div className="summary-row"><span>Orden</span><strong>Número de fascículo</strong></div><div className="summary-row"><span>Datos mostrados</span><strong>Título · número · páginas</strong></div></div>
+        <button className="workflow-cta" onClick={() => onNavigate('library')}>Ver biblioteca documental <ArrowRight size={15} /></button>
       </SectionCard>
     </div>
-    <div className="overview-footnote"><CircleHelp size={15} /><span>Los datos de esta vista son de demostración y no representan información real.</span></div>
+    <div className="overview-footnote"><CircleHelp size={15} /><span>El panel no modifica los documentos; los demás flujos continúan en modo demostración.</span></div>
   </>
 }
 
@@ -72,25 +81,21 @@ function Metric({ label, value, note, icon, tone }: { label: string; value: stri
   return <SectionCard className="metric-card"><div className={`metric-icon metric-${tone}`}>{icon}</div><p className="metric-label">{label}</p><div className="metric-value">{value}</div><p className="metric-note">{note}</p></SectionCard>
 }
 
-function WorkflowRow({ icon, label, count, percentage, tone }: { icon: React.ReactNode; label: string; count: string; percentage: number; tone: string }) {
-  return <div className="workflow-row"><span className={`workflow-icon workflow-${tone}`}>{icon}</span><div className="workflow-info"><div><strong>{label}</strong><span>{count}</span></div><div className="progress-track"><span className={`progress-fill progress-${tone}`} style={{ width: `${percentage}%` }} /></div></div></div>
-}
-
-export function LibraryView({ documents, onNavigate, onSelect }: CommonProps) {
+export function LibraryView({ documents, totalCount, loadError, onNavigate }: ReadOnlyViewProps) {
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('Todos')
-  const filtered = useMemo(() => documents.filter((doc) => {
-    const matchesQuery = `${doc.title} ${doc.author} ${doc.number}`.toLowerCase().includes(query.toLowerCase())
-    const matchesFilter = filter === 'Todos' || doc.status === filter
-    return matchesQuery && matchesFilter
-  }), [documents, filter, query])
+  const filtered = useMemo(() => documents.filter((document) => {
+    const searchText = `${document.titulo ?? ''} ${document.numero ?? ''}`.toLocaleLowerCase('es')
+    return searchText.includes(query.trim().toLocaleLowerCase('es'))
+  }), [documents, query])
+  const formatNumber = (value: number) => new Intl.NumberFormat('es-CL').format(value)
+
   return <>
-    <PageHeading eyebrow="GESTIÓN DOCUMENTAL" title="Biblioteca documental" description="Administra los 7 fascículos de la colección Fitoteca China." action={<button className="button button-primary" onClick={() => onNavigate('upload')}><Upload size={16} /> Cargar fascículo</button>} />
-    <SectionCard className="library-card"><div className="library-toolbar"><label className="search-field"><Search size={16} /><input aria-label="Buscar fascículos" placeholder="Buscar por título, autor o número..." value={query} onChange={(event) => setQuery(event.target.value)} /></label><label className="filter-select"><Filter size={15} /><select aria-label="Filtrar por estado" value={filter} onChange={(event) => setFilter(event.target.value)}><option>Todos</option><option>Pendiente</option><option>Procesado</option><option>En revisión</option><option>Publicado</option></select><ChevronDown size={14} /></label><span className="result-count">{filtered.length} de 7 fascículos</span></div>
-      <div className="table-wrap"><table className="document-table"><thead><tr><th>FASCÍCULO</th><th>AUTOR</th><th>PÁGINAS</th><th>ESTADO</th><th>PUBLICACIÓN</th><th aria-label="Acciones" /></tr></thead><tbody>{filtered.map((doc) => <tr key={doc.id}><td><button className="table-title" onClick={() => { onSelect(doc.id); onNavigate('library') }}><span className="table-number">{String(doc.number).padStart(2, '0')}</span><span><strong>{doc.title}</strong><small>{doc.fileName ? doc.fileName : 'PDF sin cargar'}</small></span></button></td><td>{doc.author}</td><td>{doc.pages || '—'}{doc.pages ? ' págs.' : ''}</td><td><StatusBadge status={doc.status} />{!doc.fileName && <small className="missing-file">Sin PDF</small>}</td><td>{doc.publishedAt}</td><td><button className="icon-button row-action" aria-label={`Abrir acciones de fascículo ${doc.number}`} onClick={() => { onSelect(doc.id); onNavigate(doc.status === 'Pendiente' && doc.fileName ? 'processing' : doc.status === 'En revisión' ? 'review' : doc.status === 'Publicado' ? 'publishing' : 'upload') }}><MoreHorizontal size={18} /></button></td></tr>)}</tbody></table>{filtered.length === 0 && <div className="empty-search">No hay fascículos que coincidan con la búsqueda.</div>}</div>
-      <div className="table-footer"><span>Mostrando {filtered.length} fascículos</span><span>Datos de demostración <span className="footer-dot">·</span> Actualizados hoy</span></div>
+    <PageHeading eyebrow="GESTIÓN DOCUMENTAL" title="Biblioteca documental" description="Consulta los documentos registrados y sus metadatos disponibles." action={<button className="button button-primary" onClick={() => onNavigate('upload')}><Upload size={16} /> Cargar fascículo</button>} />
+    <SectionCard className="library-card"><div className="library-toolbar"><label className="search-field"><Search size={16} /><input aria-label="Buscar fascículos" placeholder="Buscar por título o número..." value={query} onChange={(event) => setQuery(event.target.value)} /></label><span className="result-count">{formatNumber(filtered.length)} de {formatNumber(totalCount)} documentos</span></div>
+      <div className="table-wrap"><table className="document-table"><thead><tr><th>NÚMERO</th><th>TÍTULO</th><th>PÁGINAS</th></tr></thead><tbody>{filtered.map((document) => <tr key={document.id}><td><span className="table-number">{document.numero === null ? '—' : String(document.numero).padStart(2, '0')}</span></td><td><div className="table-title"><span><strong>{document.titulo?.trim() || 'Sin título'}</strong></span></div></td><td>{document.total_paginas === null ? '—' : `${formatNumber(document.total_paginas)} págs.`}</td></tr>)}</tbody></table>{filtered.length === 0 && <div className="empty-search">{loadError ? 'No pudimos cargar los documentos.' : query ? 'No hay documentos que coincidan con la búsqueda.' : 'Todavía no hay documentos registrados.'}</div>}</div>
+      <div className="table-footer"><span>Mostrando {formatNumber(filtered.length)} de {formatNumber(totalCount)} documentos</span><span>Supabase <span className="footer-dot">·</span> Solo lectura</span></div>
     </SectionCard>
-    <div className="library-note"><ShieldCheck size={16} /><span>Los documentos PDF se mostrarían aquí de forma privada. Esta vista no almacena archivos.</span></div>
+    <div className={`library-note${loadError ? ' library-error' : ''}`} role={loadError ? 'alert' : undefined}><ShieldCheck size={16} /><span>{loadError ? 'Falló la consulta administrativa. No se reemplazaron los datos con información de demostración.' : 'Lectura administrativa protegida en servidor. Los archivos PDF y su contenido no se descargan en esta etapa.'}</span></div>
   </>
 }
 

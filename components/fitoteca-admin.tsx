@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { BookOpen, ChevronDown, CircleHelp, FileCheck2, FileText, LayoutDashboard, Leaf, LogOut, Menu, PanelLeftClose, Upload, X, ScanText, ShieldCheck } from 'lucide-react'
 import { initialDocuments, type FitotecaDocument } from '@/lib/fitoteca-demo'
+import type { FitotecaDocumentRecord } from '@/lib/fitoteca-document-types'
 import { LibraryView, OverviewView, PageFooter, ProcessingView, PublishingView, ReviewView, UploadView } from '@/components/admin-views'
 import type { Section } from '@/components/admin-views'
 import { signOutAction } from '@/app/admin/actions'
@@ -17,7 +18,7 @@ const navigation: { id: Section; label: string; icon: typeof LayoutDashboard }[]
 ]
 const titles: Record<Section, string> = { overview: 'Panel general', library: 'Biblioteca documental', upload: 'Cargar fascículo', processing: 'Procesamiento', review: 'Revisión editorial', publishing: 'Publicación' }
 
-export default function FitotecaAdmin({ email }: { email: string }) {
+export default function FitotecaAdmin({ email, fitotecaDocuments, totalDocuments, documentsLoadFailed }: { email: string; fitotecaDocuments: FitotecaDocumentRecord[]; totalDocuments: number; documentsLoadFailed: boolean }) {
   const initials = email.split('@')[0].slice(0, 2).toUpperCase() || 'AD'
   const [section, setSection] = useState<Section>('overview')
   const [documents, setDocuments] = useState(initialDocuments)
@@ -37,6 +38,7 @@ export default function FitotecaAdmin({ email }: { email: string }) {
     setSidebarOpen(false)
   }
   const props = { documents, selectedId, onSelect: setSelectedId, onNavigate: navigate, onUpdate: updateDocument, reviewedPages, setReviewedPages: setReviewedPage }
+  const readOnlyProps = { documents: fitotecaDocuments, totalCount: totalDocuments, loadError: documentsLoadFailed, onNavigate: navigate }
   const activeNav = navigation.find((item) => item.id === section)
 
   return <div className="admin-shell">
@@ -46,10 +48,10 @@ export default function FitotecaAdmin({ email }: { email: string }) {
       <div className="sidebar-spacer" /><div className="sidebar-support"><div className="support-icon"><CircleHelp size={17} /></div><div><strong>¿Necesitas ayuda?</strong><span>Guía de administración</span></div></div><form action={signOutAction} className="profile-form"><button className="profile-row" type="submit"><span className="profile-avatar">{initials}</span><span className="profile-info"><strong>{email}</strong><small>Administradora</small></span><LogOut size={16} aria-hidden="true" /></button></form>
     </aside>
     {sidebarOpen && <button className="sidebar-scrim" aria-label="Cerrar menú" onClick={() => setSidebarOpen(false)} />}
-    <div className="main-column"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Abrir menú" onClick={() => setSidebarOpen(true)}><Menu size={19} /></button><span className="breadcrumb-root">Fitoteca China</span><span className="breadcrumb-slash">/</span><span className="breadcrumb-current">{titles[section]}</span></div><div className="topbar-right"><span className="topbar-status"><i /> Cambios de demostración</span><span className="topbar-divider" /><button className="help-button"><CircleHelp size={16} /><span>Ayuda</span></button><span className="topbar-avatar">ML</span></div></header>
+    <div className="main-column"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Abrir menú" onClick={() => setSidebarOpen(true)}><Menu size={19} /></button><span className="breadcrumb-root">Fitoteca China</span><span className="breadcrumb-slash">/</span><span className="breadcrumb-current">{titles[section]}</span></div><div className="topbar-right"><span className="topbar-status"><i /> {section === 'overview' || section === 'library' ? 'Datos reales · Solo lectura' : 'Flujo de demostración'}</span><span className="topbar-divider" /><button className="help-button"><CircleHelp size={16} /><span>Ayuda</span></button><span className="topbar-avatar">ML</span></div></header>
       <main className="main-content"><div className="main-content-inner">
-        {section === 'overview' && <OverviewView {...props} />}
-        {section === 'library' && <LibraryView {...props} />}
+        {section === 'overview' && <OverviewView {...readOnlyProps} />}
+        {section === 'library' && <LibraryView {...readOnlyProps} />}
         {section === 'upload' && <UploadView {...props} />}
         {section === 'processing' && <ProcessingView {...props} />}
         {section === 'review' && <ReviewView {...props} />}
