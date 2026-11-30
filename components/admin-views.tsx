@@ -9,6 +9,7 @@ import {
 import type { FitotecaDocumentRecord } from '@/lib/fitoteca-document-types'
 import type { FitotecaDocument } from '@/lib/fitoteca-demo'
 import { demoPageText } from '@/lib/fitoteca-demo'
+import { FascicleUploadForm } from '@/components/fascicle-upload-form'
 
 export type Section = 'overview' | 'library' | 'upload' | 'processing' | 'review' | 'publishing'
 
@@ -55,7 +56,7 @@ export function OverviewView({ documents, totalCount, loadError, onNavigate }: R
 
   return <>
     <PageHeading eyebrow="BIBLIOTECA DOCUMENTAL" title="Buenos días" description="Consulta los documentos registrados en Fitoteca China." action={<button className="button button-primary" onClick={() => onNavigate('upload')}><Upload size={16} /> Cargar fascículo</button>} />
-    <div className={`demo-banner${loadError ? ' demo-banner-error' : ''}`} role={loadError ? 'alert' : 'status'}><span className="demo-banner-icon"><FileText size={16} /></span><div><strong>{loadError ? 'No se pudo consultar Supabase' : 'Datos reales · Solo lectura'}</strong><span>{loadError ? 'No se muestran datos de demostración como reemplazo.' : 'La biblioteca se lee desde public.fitoteca_documentos. Los flujos editoriales siguen en demostración.'}</span></div></div>
+    <div className={`demo-banner${loadError ? ' demo-banner-error' : ''}`} role={loadError ? 'alert' : 'status'}><span className="demo-banner-icon"><FileText size={16} /></span><div><strong>{loadError ? 'No se pudo consultar Supabase' : 'Biblioteca conectada'}</strong><span>{loadError ? 'No se muestran datos de demostración como reemplazo.' : 'Los documentos se leen desde public.fitoteca_documentos. La carga del fascículo 02 ya está conectada; los demás flujos siguen en demostración.'}</span></div></div>
     <div className="metrics-grid">
       <Metric label="Documentos registrados" value={formatNumber(totalCount)} note="Conteo exacto en Supabase" icon={<FolderOpen size={18} />} tone="sage" />
       <Metric label="Páginas registradas" value={formatNumber(totalPages)} note="Suma de las páginas disponibles" icon={<FileText size={18} />} tone="slate" />
@@ -73,7 +74,7 @@ export function OverviewView({ documents, totalCount, loadError, onNavigate }: R
         <button className="workflow-cta" onClick={() => onNavigate('library')}>Ver biblioteca documental <ArrowRight size={15} /></button>
       </SectionCard>
     </div>
-    <div className="overview-footnote"><CircleHelp size={15} /><span>El panel no modifica los documentos; los demás flujos continúan en modo demostración.</span></div>
+    <div className="overview-footnote"><CircleHelp size={15} /><span>La carga del fascículo 02 es real; el procesamiento, la revisión y la publicación siguen en demostración.</span></div>
   </>
 }
 
@@ -99,47 +100,10 @@ export function LibraryView({ documents, totalCount, loadError, onNavigate }: Re
   </>
 }
 
-export function UploadView({ documents, onUpdate, onNavigate, onSelect }: CommonProps) {
-  const nextDoc = documents.find((doc) => !doc.fileName) ?? documents[documents.length - 1]
-  const [number, setNumber] = useState(String(nextDoc?.number ?? 7))
-  const [title, setTitle] = useState('')
-  const [author, setAuthor] = useState('')
-  const [pages, setPages] = useState('')
-  const [date, setDate] = useState('')
-  const [file, setFile] = useState<File | null>(null)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError('')
-    if (!file) { setError('Selecciona un archivo PDF para continuar.'); return }
-    const target = documents.find((doc) => doc.number === Number(number))
-    if (!target) { setError('El número de fascículo no es válido.'); return }
-    if (!title.trim() || !author.trim() || !pages || Number(pages) < 1) { setError('Completa los campos obligatorios antes de continuar.'); return }
-    onUpdate(target.id, { title: title.trim(), author: author.trim(), pages: Number(pages), status: 'Pendiente', reviewed: 0, publishedAt: date || '—', fileName: file.name })
-    onSelect(target.id)
-    setMessage(`“${title.trim()}” se agregó a la biblioteca de demostración.`)
-    setTitle(''); setAuthor(''); setPages(''); setDate(''); setFile(null)
-  }
-
+export function UploadView({ onNavigate }: Pick<CommonProps, 'onNavigate'>) {
   return <>
-    <PageHeading eyebrow="BIBLIOTECA DOCUMENTAL" title="Cargar fascículo" description="Completa los datos editoriales y selecciona el documento original en PDF." />
-    {message && <div className="success-alert"><CheckCircle2 size={17} /><span>{message}</span><button className="text-link" onClick={() => onNavigate('library')}>Ver biblioteca <ArrowRight size={14} /></button><button className="icon-button" aria-label="Cerrar mensaje" onClick={() => setMessage('')}><X size={15} /></button></div>}
-    <form className="upload-layout" onSubmit={submit}>
-      <SectionCard className="upload-form-card"><div className="card-heading"><div><h2>Información del fascículo</h2><p>Los campos con asterisco son obligatorios.</p></div><span className="required-note">* Obligatorio</span></div>
-        <div className="form-grid"><label className="form-field"><span>Número de fascículo <b>*</b></span><select value={number} onChange={(event) => setNumber(event.target.value)}>{documents.map((doc) => <option key={doc.id} value={doc.number}>Fascículo {String(doc.number).padStart(2, '0')}{doc.fileName ? ' · Reemplazar PDF' : ' · Sin cargar'}</option>)}</select></label>
-        <label className="form-field full-field"><span>Título <b>*</b></span><input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ej. Plantas para el bienestar integral" /></label>
-        <label className="form-field"><span>Autor o autora <b>*</b></span><input required value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Nombre del autor" /></label>
-        <label className="form-field"><span>Cantidad de páginas <b>*</b></span><input required type="number" min="1" value={pages} onChange={(event) => setPages(event.target.value)} placeholder="Ej. 32" /></label>
-        <label className="form-field full-field"><span>Fecha de publicación</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label></div>
-        <div className="form-divider" /><div className="card-heading file-heading"><div><h2>Documento original</h2><p>Solo se aceptan archivos PDF de hasta 50 MB.</p></div></div>
-        <label className={`dropzone ${file ? 'dropzone-selected' : ''}`}><input type="file" accept="application/pdf,.pdf" onChange={(event) => { const chosen = event.target.files?.[0] ?? null; setFile(chosen); setError('') }} /><span className="upload-cloud"><Upload size={20} /></span><span><strong>{file ? file.name : 'Selecciona un PDF para cargar'}</strong><small>{file ? `${(file.size / (1024 * 1024)).toFixed(1)} MB · Listo para la demostración` : 'o arrastra y suelta el archivo aquí'}</small></span><span className="button button-outline browse-button">Examinar</span></label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="form-footer"><span><ShieldCheck size={15} /> Archivo privado · Simulación local</span><button className="button button-primary" type="submit"><Upload size={16} /> Simular carga</button></div>
-      </SectionCard>
-      <aside className="upload-aside"><div className="aside-icon"><FileText size={19} /></div><h3>Después de cargar</h3><p>El fascículo aparecerá en tu biblioteca como pendiente. Desde allí podrás procesarlo y revisar el texto extraído página por página.</p><div className="aside-steps"><span><i>1</i> Cargar PDF</span><span><i>2</i> Procesar contenido</span><span><i>3</i> Revisar y publicar</span></div><div className="aside-caution"><ShieldCheck size={15} /><span>Los archivos de esta demostración no se envían ni se guardan en un servidor.</span></div></aside>
-    </form>
+    <PageHeading eyebrow="BIBLIOTECA DOCUMENTAL" title="Cargar fascículo" description="Completa los datos editoriales y selecciona el PDF original del fascículo 02." />
+    <FascicleUploadForm onNavigate={onNavigate} />
   </>
 }
 
